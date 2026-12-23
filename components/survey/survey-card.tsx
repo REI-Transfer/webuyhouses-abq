@@ -5,6 +5,8 @@ import { Home, ArrowRight, ArrowLeft, Check, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { captureTrackingData, getIPAddress, readGfSid } from "@/lib/tracking"
 import { Input } from "@/components/ui/input"
+import { AgreementLine } from "@/components/agreement-line"
+import { SUBMIT_LABEL } from "@/lib/consent"
 import { AddressAutocomplete, type AddressDetails, type ServiceArea } from "./address-autocomplete"
 import { RecordSurveyCard } from "@/components/v2/record-survey-card"
 import { RECORD_BRAND } from "@/lib/brand"
@@ -244,9 +246,11 @@ interface SurveyCardProps {
   // qualified Lead instead of a soft-DQ. Passed from the server page
   // (config.excellentConditionPass); default false = current soft-DQ behavior.
   excellentConditionPass?: boolean
+  /** Company name in the agreement line (config.companyName, passed by every page). */
+  companyName?: string
 }
 
-function CurrentSurveyCard({ onAddressReady, phoneDisplay = "(800) 000-0000", phoneHref = "8000000000", serviceAreas = [], disqualifiedPropertyTypes = ["mobile-home", "land", "other"], disqualifiedOwnershipLengths = [], allowedStates = [], excludedZips = [], initialAddress, initialStep, motivationV2 = false, excellentConditionPass = false }: SurveyCardProps) {
+function CurrentSurveyCard({ onAddressReady, phoneDisplay = "(800) 000-0000", phoneHref = "8000000000", serviceAreas = [], disqualifiedPropertyTypes = ["mobile-home", "land", "other"], disqualifiedOwnershipLengths = [], allowedStates = [], excludedZips = [], initialAddress, initialStep, motivationV2 = false, excellentConditionPass = false, companyName }: SurveyCardProps) {
   const [step, setStep] = useState(initialStep && initialStep >= 2 && initialStep <= 7 ? initialStep : 1)
   const [surveyData, setSurveyData] = useState<SurveyData>({
     address: initialAddress ?? "",
@@ -349,6 +353,7 @@ function CurrentSurveyCard({ onAddressReady, phoneDisplay = "(800) 000-0000", ph
           meta_value: qualified ? score * 25 : 0,
           gf_sid: readGfSid(),
           ...trackingRef.current,
+          tcpa_consent: true,
         }
         // Fire weighted Meta Pixel event (browser-side; CAPI is a separate later phase)
         if (typeof window !== 'undefined' && (window as { fbq?: (...args: unknown[]) => void }).fbq) {
@@ -747,12 +752,13 @@ function CurrentSurveyCard({ onAddressReady, phoneDisplay = "(800) 000-0000", ph
               </span>
             ) : (
               <>
-                {step === totalSteps ? "Get My Cash Offer" : "Continue"}
+                {step === totalSteps ? SUBMIT_LABEL : "Continue"}
                 {step !== totalSteps && <ArrowRight className="ml-2 h-4 w-4" />}
               </>
             )}
           </Button>
         </div>
+        {step === totalSteps && <AgreementLine companyName={companyName} />}
       </div>
     </div>
   )
@@ -767,7 +773,8 @@ export function SurveyCard(props: SurveyCardProps) {
     // This site's phone (from the page), unless it's the template placeholder.
     const p = props as { phoneDisplay?: string; phoneHref?: string }
     const real = !!p.phoneHref && p.phoneHref.replace(/\D/g, "").replace(/^1/, "") !== "8000000000"
-    const named = props.recordCompanyName ? { ...RECORD_BRAND, companyName: props.recordCompanyName } : RECORD_BRAND
+    const name = props.recordCompanyName || props.companyName
+    const named = name ? { ...RECORD_BRAND, companyName: name } : RECORD_BRAND
     const brand = real ? { ...named, phoneDisplay: p.phoneDisplay ?? "", phoneHref: p.phoneHref ?? "" } : named
     return <RecordSurveyCard initialAddress={handoff} brand={brand} mode={RECORD_BRAND.recordMode} onBackToAddress={() => setHandoff(null)} />
   }
